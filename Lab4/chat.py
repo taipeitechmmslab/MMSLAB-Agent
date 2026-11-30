@@ -1,11 +1,12 @@
 from datetime import datetime
 from llama_index.core.agent.workflow import ToolCall, ToolCallResult
+from llama_index.core.memory import Memory
 from llama_index.core.workflow import Context
 from openai import APIError
 from prompt import read_query
 
 # 定義函式 run_query，先用 RouterQueryEngine 檢索偏好，再交給 Agent 回答
-async def run_query(router_engine, agent, ctx, query: str):  # 輸入檢索器、Agent 與問題
+async def run_query(router_engine, agent, ctx, memory, query: str):  # 輸入檢索器、Agent、對話記憶與問題
     # 提示使用者 Agent 正在處理
     print("\nAgent 思考中...\n")
     try:
@@ -43,7 +44,7 @@ async def run_query(router_engine, agent, ctx, query: str):  # 輸入檢索器�
         )
 
         # 執行 Agent，並帶入前幾輪的對話記憶
-        handler = agent.run(agent_input, ctx=ctx)
+        handler = agent.run(agent_input, ctx=ctx, memory=memory)
 
         # 邊執行邊接收事件，顯示呼叫的工具與工具回傳的結果
         async for event in handler.stream_events():
@@ -62,8 +63,13 @@ async def run_query(router_engine, agent, ctx, query: str):  # 輸入檢索器�
 
 # 定義函式 run_chat，啟動多輪對話，直到使用者結束
 async def run_chat(router_engine, agent):  # 輸入 RouterQueryEngine 與 Agent
-    # 建立 Context，讓 Agent 記得同一段對話
+    # 建立 Context，保存 Agent 的執行狀態
     ctx = Context(agent)
+    # 建立對話記憶，每輪都傳給 Agent，讓 Agent 記得前幾輪的對話
+    memory = Memory.from_defaults(
+        session_id="travel_chat",  # 這段對話的識別名稱
+        token_limit=40000,  # 對話記憶最多保留的 token 數
+    )
 
     # 顯示啟動畫面與範例問題
     print("""
@@ -95,7 +101,7 @@ async def run_chat(router_engine, agent):  # 輸入 RouterQueryEngine 與 Agent
 
         print()
         # 執行這一輪的查詢
-        await run_query(router_engine, agent, ctx, query)
+        await run_query(router_engine, agent, ctx, memory, query)
         print()
         # 進入下一輪
         turn += 1

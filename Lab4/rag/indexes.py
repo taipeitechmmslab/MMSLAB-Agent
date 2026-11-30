@@ -1,6 +1,7 @@
 from llama_index.core import (
     DocumentSummaryIndex,
     KeywordTableIndex,
+    PromptTemplate,
     SimpleDirectoryReader,
     StorageContext,
     SummaryIndex,
@@ -20,8 +21,13 @@ def load_data_docs():
         input_dir="./data",  # 一個 .txt 檔就是一筆旅遊紀錄
         required_exts=[".txt"],  # 只讀取 .txt 檔案
     )
-    # 讀取檔案，回傳 Document 列表
-    return reader.load_data()
+    # 讀取檔案
+    documents = reader.load_data()
+    # 把檔案路徑排除在向量之外，避免每個 Chunk 的向量都太相似
+    for doc in documents:
+        doc.excluded_embed_metadata_keys.append("file_path")
+    # 回傳 Document 列表
+    return documents
 
 # 定義函式 build_splitter，建立四種 Index 共用的切分器
 def build_splitter():
@@ -51,6 +57,8 @@ def build_document_summary_index(documents, splitter, llm, embed_model):  # 輸�
     return DocumentSummaryIndex.from_documents(
         documents,
         llm=llm,  # 為每一篇旅遊紀錄產生摘要
+        # 用繁體中文產生摘要，聚焦地點、天數、景點、住宿與心得
+        summary_query="用繁體中文摘要這篇旅遊紀錄：地點、天數、主要景點、住宿、心得。",
         embed_model=embed_model,  # 把摘要轉成向量，查詢時用來挑出相關的旅遊紀錄
         transformations=[splitter],  # 使用相同的切分設定
         show_progress=True,  # 顯示建立進度
@@ -62,6 +70,13 @@ def build_keyword_index(documents, splitter, llm):  # 輸入 Document 列表、�
     return KeywordTableIndex.from_documents(
         documents,
         llm=llm,  # 從每個 Chunk 抽出關鍵字
+        # 只抽取民宿名、店名、景點名等專有名詞作為關鍵字
+        keyword_extract_template=PromptTemplate(
+            "從以下文字抽出最多 {max_keywords} 個專有名詞（民宿名、店名、景點名、步道名等），"
+            "不要抽住宿、美食這類通用名詞，用半形逗號分隔，格式為 'KEYWORDS: <keywords>'\n{text}"
+        ),
+        # 每個 Chunk 最多抽 20 個關鍵字
+        max_keywords_per_chunk=20,
         transformations=[splitter],  # 使用相同的切分設定
         show_progress=True,  # 顯示建立進度
     )
