@@ -1,4 +1,5 @@
 import os
+from llama_index.core.rate_limiter import TokenBucketRateLimiter
 from llama_index.embeddings.nvidia import NVIDIAEmbedding
 from llama_index.llms.openai_like import OpenAILike
 from llama_index.vector_stores.milvus import MilvusVectorStore
@@ -9,12 +10,14 @@ LLM_API_BASE = "https://integrate.api.nvidia.com/v1"
 LLM_CONTEXT_WINDOW = 128000
 # 等待 LLM 回應的秒數上限
 LLM_TIMEOUT = 300.0
+# LLM 的限流器，NVIDIA NIM 免費額度約每分鐘 40 次
+LLM_RATE_LIMITER = TokenBucketRateLimiter(requests_per_minute=40)
 
 # Milvus 向量資料庫的位址
 MILVUS_URI = "http://localhost:19530"
 # 存放旅遊紀錄向量的資料集名稱
 MILVUS_COLLECTION = "travel_preferences"
-# 向量的維度，要和 Embedding Model 的輸出一致
+# 向量的維度，要和 Embedding Model 的輸出一致（nvidia/nemotron-3.5-embed-8b 輸出 4096 維）
 EMBED_DIM = 4096
 
 # 定義函式 build_llm，透過 NVIDIA NIM 建立 LLM
@@ -28,12 +31,17 @@ def build_llm(model=None):  # 輸入要使用的模型名稱
         is_function_calling_model=True,  # 讓 LLM 可以輸出選路結果
         context_window=LLM_CONTEXT_WINDOW,
         timeout=LLM_TIMEOUT,
+        rate_limiter=LLM_RATE_LIMITER,  # 送出請求前先經過限流器
+        max_retries=10,  # 撞到 429 時自動等待後重試
     )
 
 # 定義函式 build_summary_llm，建立回應較快的摘要 LLM
 def build_summary_llm():
     # 使用 .env 設定的摘要 LLM
-    return build_llm(os.getenv("SUMMARY_MODEL"))
+    llm = build_llm(os.getenv("SUMMARY_MODEL"))
+    # 關閉 thinking，增加回應速度
+    llm.additional_kwargs = {"extra_body": {"chat_template_kwargs": {"enable_thinking": False}}}
+    return llm
 
 # 定義函式 build_embed_model，建立把文字轉成向量的 Embedding Model
 def build_embed_model():
