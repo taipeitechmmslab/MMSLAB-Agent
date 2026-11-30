@@ -9,7 +9,7 @@ from . import clients, indexes
 VECTOR_TOP_K = 5
 # DocumentSummaryIndex 挑出最相關的 3 篇旅遊紀錄
 DOC_SUMMARY_TOP_K = 3
-# KeywordTableIndex 最多取回 10 個 Chunk，「住宿」這類常見詞會命中很多 Chunk，取太少容易把目標擠掉
+# KeywordTableIndex 最多取回 10 個 Chunk
 KEYWORD_TOP_K = 10
 
 # 自訂 Prompt，讓 RAG 整理過往的台灣旅遊經驗，不直接回答問題
@@ -121,7 +121,7 @@ def build_router_query_engine():
 
     # 建立 RouterQueryEngine，由 LLM 讀取每個工具的 description 後選出一個
     router_engine = RouterQueryEngine(
-        # 用文字輸出選項編號（從 1 起算），避免 function calling 的 index 被當成從 0 起算而選錯
+        # 使用 LLMSingleSelector，讓 LLM 以文字回傳選中的工具編號
         selector=LLMSingleSelector.from_defaults(llm=llm),
         query_engine_tools=tools,
         llm=llm,  # 把檢索結果整理成最後的回答

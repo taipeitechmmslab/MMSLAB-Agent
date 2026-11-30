@@ -23,7 +23,7 @@ def load_data_docs():
     )
     # 讀取檔案
     documents = reader.load_data()
-    # file_path 是一長串 Windows 路徑，embed 進去會讓每個 Chunk 都很像，只排除在向量之外，LLM 仍看得到
+    # 把檔案路徑排除在向量之外，避免每個 Chunk 的向量都太相似
     for doc in documents:
         doc.excluded_embed_metadata_keys.append("file_path")
     # 回傳 Document 列表
@@ -57,7 +57,7 @@ def build_document_summary_index(documents, splitter, llm, embed_model):  # 輸�
     return DocumentSummaryIndex.from_documents(
         documents,
         llm=llm,  # 為每一篇旅遊紀錄產生摘要
-        # 預設摘要是英文，和中文提問比對容易選錯，改成中文並聚焦能區分各篇的資訊
+        # 用繁體中文產生摘要，聚焦地點、天數、景點、住宿與心得
         summary_query="用繁體中文摘要這篇旅遊紀錄：地點、天數、主要景點、住宿、心得。",
         embed_model=embed_model,  # 把摘要轉成向量，查詢時用來挑出相關的旅遊紀錄
         transformations=[splitter],  # 使用相同的切分設定
@@ -70,7 +70,7 @@ def build_keyword_index(documents, splitter, llm):  # 輸入 Document 列表、�
     return KeywordTableIndex.from_documents(
         documents,
         llm=llm,  # 從每個 Chunk 抽出關鍵字
-        # 只抽專有名詞，「住宿」這類通用詞會命中每一篇，讓專有名詞被擠掉
+        # 只抽取民宿名、店名、景點名等專有名詞作為關鍵字
         keyword_extract_template=PromptTemplate(
             "從以下文字抽出最多 {max_keywords} 個專有名詞（民宿名、店名、景點名、步道名等），"
             "不要抽住宿、美食這類通用名詞，用半形逗號分隔，格式為 'KEYWORDS: <keywords>'\n{text}"
