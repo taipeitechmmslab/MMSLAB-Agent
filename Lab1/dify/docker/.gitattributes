@@ -1,0 +1,3 @@
+# 避免 Windows 換行造成容器啟動失敗
+*.sh text eol=lf
+.env text eol=lf

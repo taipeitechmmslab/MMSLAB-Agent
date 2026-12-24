@@ -1,0 +1,13 @@
+# 本機執行後產生的資料，不上傳
+volumes/*
+!volumes/sandbox/
+volumes/sandbox/*
+!volumes/sandbox/conf/
+nginx/conf.d/default.conf
+nginx/ssl/*
+!nginx/ssl/.gitkeep
+env-backup/
+
+# 啟動 Dify 需要的設定檔，要一起上傳
+!.env
+!docker-compose.override.yaml
